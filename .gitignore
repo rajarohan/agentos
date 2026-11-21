@@ -6,3 +6,9 @@ __pycache__/
 /runs.sqlite3*
 
 /agentos.sqlite3*
+
+/node_modules/
+
+/playwright-report/
+
+/test-results/
