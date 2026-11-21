@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Design workflows and inspect their runs in AgentOS.">
+  <title>AgentOS · Workflow Console</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="sidebar" aria-label="Workspace navigation">
+    <a class="brand" href="#studio">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>AgentOS<span class="brand-subtitle">Workflow console</span></span>
+    </a>
+    <nav class="navigation">
+      <a data-view="studio" href="#studio"><span class="nav-icon diagram-icon" aria-hidden="true"></span>Workflows</a>
+      <a data-view="runs" href="#runs"><span class="nav-icon runs-icon" aria-hidden="true"></span>Runs</a>
+      <a data-view="benchmarks" href="#benchmarks"><span class="nav-icon chart-icon" aria-hidden="true"></span>Benchmarks</a>
+    </nav>
+    <a class="api-link" href="/docs" target="_blank" rel="noopener">API reference <span aria-hidden="true">↗</span></a>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="project-control">
+        <label for="project-select">Project</label>
+        <select id="project-select" aria-label="Current project"><option value="">Loading projects…</option></select>
+        <button id="new-project" class="icon-button" type="button" aria-label="New project" title="New project">+</button>
+      </div>
+      <button id="access-button" class="button quiet" type="button">API access</button>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <section id="view-studio" aria-labelledby="studio-title">
+        <div class="page-heading">
+          <div>
+            <h1 id="studio-title">Workflow studio</h1>
+            <p>Edit your task graph and run it with a model policy.</p>
+          </div>
+          <div class="button-group">
+            <button id="new-agent" class="button quiet" type="button">Create agent</button>
+            <button id="new-workflow" class="button secondary" type="button">New workflow</button>
+          </div>
+        </div>
+        <div class="studio-grid">
+          <div class="studio-main">
+            <section class="panel" aria-labelledby="graph-title">
+              <div class="panel-header">
+                <div>
+                  <h2 id="graph-title">Task graph</h2>
+                  <p id="graph-summary" class="panel-note"></p>
+                </div>
+                <label class="compact-control">
+                  <span class="visually-hidden">Select workflow</span>
+                  <select id="workflow-select"></select>
+                </label>
+              </div>
+              <div id="graph" class="graph-scroll" role="region" aria-label="Workflow dependency graph"></div>
+            </section>
+
+            <section class="panel" aria-labelledby="editor-title">
+              <div class="panel-header">
+                <h2 id="editor-title">Workflow definition</h2>
+                <button id="add-step" class="button quiet" type="button">+ Add task</button>
+              </div>
+              <form id="workflow-form" class="panel-body">
+                <label>
+                  <span>Workflow name</span>
+                  <input id="workflow-name" maxlength="100" required>
+                </label>
+                <div id="step-editor" class="step-editor"></div>
+                <div class="form-actions">
+                  <button id="save-workflow" class="button primary" type="submit">Save workflow</button>
+                  <p id="workflow-state" class="muted"></p>
+                </div>
+              </form>
+            </section>
+          </div>
+
+          <section class="panel launch-panel" aria-labelledby="launch-title">
+            <div class="panel-header"><h2 id="launch-title">Launch run</h2></div>
+            <form id="run-form" class="panel-body form-stack">
+              <label>
+                <span>Input text</span>
+                <textarea id="run-input" rows="5" maxlength="30000">AgentOS runs independent workflow tasks concurrently.</textarea>
+              </label>
+              <label>
+                <span>Model policy</span>
+                <select id="run-policy">
+                  <option value="rules">Rule-based</option>
+                  <option value="adaptive">Adaptive (LinUCB)</option>
+                  <option value="cheapest">Lowest cost</option>
+                  <option value="strongest">Highest capability</option>
+                </select>
+              </label>
+              <div class="field-row">
+                <label>
+                  <span>Budget (USD)</span>
+                  <input id="run-budget" type="number" min="0" max="1000" step="0.000001" value="0.02" required>
+                </label>
+                <label>
+                  <span>Deadline (s)</span>
+                  <input id="run-deadline" type="number" min="0.01" max="3600" step="0.01" value="60" required>
+                </label>
+              </div>
+              <button id="launch-run" class="button primary" type="submit">Run workflow <span aria-hidden="true">→</span></button>
+              <p id="launch-state" class="muted"></p>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <section id="view-runs" aria-labelledby="runs-title" hidden>
+        <div class="page-heading">
+          <div>
+            <h1 id="runs-title">Workflow runs</h1>
+            <p>Inspect execution status, task attempts, and event history.</p>
+          </div>
+          <button id="refresh-runs" class="button secondary" type="button">Refresh</button>
+        </div>
+        <div class="runs-grid">
+          <section class="panel runs-list-panel" aria-labelledby="recent-title">
+            <div class="panel-header"><h2 id="recent-title">Recent runs</h2></div>
+            <div id="run-list" class="run-list"><p class="empty">Loading runs…</p></div>
+          </section>
+          <section class="panel run-detail" aria-label="Run details">
+            <div id="run-detail"><p class="empty">Select a run to inspect its execution.</p></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="view-benchmarks" aria-labelledby="benchmarks-title" hidden>
+        <div class="page-heading">
+          <div>
+            <h1 id="benchmarks-title">Routing benchmarks</h1>
+            <p>Compare routing policies on the same workload.</p>
+          </div>
+          <button id="refresh-benchmarks" class="button secondary" type="button">Refresh</button>
+        </div>
+        <section class="panel" aria-labelledby="results-title">
+          <div class="panel-header"><h2 id="results-title">Policy comparison</h2></div>
+          <div id="benchmark-results"><p class="empty">Loading benchmark results…</p></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="project-dialog" class="modal">
+    <form id="project-form" class="panel-body form-stack">
+      <h2>Create project</h2>
+      <label>
+        <span>Project name</span>
+        <input id="project-name" required maxlength="100">
+      </label>
+      <div class="form-actions">
+        <button class="button primary" type="submit">Create project</button>
+        <button class="button quiet" data-close-dialog type="button">Cancel</button>
+      </div>
+      <p class="dialog-message" role="status" hidden></p>
+    </form>
+  </dialog>
+
+  <dialog id="agent-dialog" class="modal">
+    <form id="agent-form" class="panel-body form-stack">
+      <h2>Agents</h2>
+      <ul id="agent-list" class="agent-list" hidden></ul>
+      <label>
+        <span>Agent name</span>
+        <input id="agent-name" required maxlength="100">
+      </label>
+      <label>
+        <span>Prompt</span>
+        <textarea id="agent-prompt" rows="4" required maxlength="8000"></textarea>
+      </label>
+      <label>
+        <span>Allowed models</span>
+        <select id="agent-models" multiple size="3"></select>
+      </label>
+      <div class="form-actions">
+        <button class="button primary" type="submit">Create agent</button>
+        <button class="button quiet" data-close-dialog type="button">Cancel</button>
+      </div>
+      <p class="dialog-message" role="status" hidden></p>
+    </form>
+  </dialog>
+
+  <dialog id="access-dialog" class="modal">
+    <div class="panel-body form-stack">
+      <h2>API access</h2>
+      <p id="auth-mode-text" class="muted">This server can accept an account sign-in or an API key.</p>
+      <form id="auth-form" class="form-stack auth-form">
+        <label>
+          <span>Username</span>
+          <input id="auth-username" autocomplete="username" minlength="3" maxlength="80" required>
+        </label>
+        <label>
+          <span>Password</span>
+          <input id="auth-password" type="password" autocomplete="current-password" minlength="10" maxlength="256" required>
+        </label>
+        <div class="form-actions">
+          <button class="button primary" type="submit" value="login">Sign in</button>
+          <button id="auth-register" class="button secondary" type="submit" value="register" hidden>Create account</button>
+        </div>
+      </form>
+      <form id="access-form" class="form-stack auth-form">
+        <label>
+          <span>API key</span>
+          <input id="access-key" type="password" autocomplete="off">
+        </label>
+        <p class="muted">Credentials are stored for this tab's session.</p>
+        <div class="form-actions">
+          <button class="button secondary" type="submit">Apply key</button>
+          <button class="button quiet" data-close-dialog type="button">Close</button>
+        </div>
+      </form>
+      <p class="dialog-message" role="status" hidden></p>
+    </div>
+  </dialog>
+</body>
+</html>
