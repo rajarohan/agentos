@@ -4,3 +4,5 @@ __pycache__/
 .env
 .DS_Store
 /runs.sqlite3*
+
+/agentos.sqlite3*
