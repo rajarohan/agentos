@@ -12,6 +12,7 @@ const policies = {
 const defaultModels = ["mock-small", "mock-large"];
 const validViews = ["studio", "runs", "benchmarks"];
 const storageName = "agentos-api-key";
+const storageMode = "agentos-credential-mode";
 const state = {
   projectId: "", projects: [], workflows: [], agents: [], models: [],
   workflowId: "", draft: null, dirty: false, selectedStep: -1,
@@ -856,6 +857,7 @@ async function openAccess() {
   const dialog = $("#access-dialog");
   dialogMessage(dialog, "");
   $("#access-key").value = sessionStorage.getItem(storageName) ?? "";
+  $("#sign-out").hidden = !sessionStorage.getItem(storageName);
   dialog.showModal();
   try {
     const mode = await api("/auth/mode");
@@ -886,10 +888,9 @@ function openAgents() {
   dialog.showModal();
 }
 
-async function reloadWithCredential(token) {
+async function reloadWithCredential(token, mode = "key") {
   const previous = sessionStorage.getItem(storageName);
-  if (token) sessionStorage.setItem(storageName, token);
-  else sessionStorage.removeItem(storageName);
+  sessionStorage.setItem(storageName, token);
   try {
     await loadProjects();
   } catch (error) {
@@ -897,8 +898,33 @@ async function reloadWithCredential(token) {
     else sessionStorage.removeItem(storageName);
     throw error;
   }
-  showNotice(token ? "API credentials updated." : "API credentials cleared.");
+  if (token !== previous || mode === "session") sessionStorage.setItem(storageMode, mode);
+  showNotice("API credentials updated.");
   if (state.view === "benchmarks") await refreshBenchmarks();
+}
+
+async function signOut() {
+  let revokeError = false;
+  if (sessionStorage.getItem(storageMode) === "session") {
+    try {
+      await api("/auth/logout", { method: "POST" });
+    } catch {
+      revokeError = true;
+    }
+  }
+  sessionStorage.removeItem(storageName);
+  sessionStorage.removeItem(storageMode);
+  state.projectId = "";
+  state.projects = [];
+  $("#project-select").replaceChildren(option("", "No project selected"));
+  $("#project-select").disabled = true;
+  $("#benchmark-results").replaceChildren(el("p", "empty", "Refresh to load benchmark results."));
+  await loadProject();
+  $("#access-dialog").close();
+  const mode = await api("/auth/mode").catch(() => null);
+  if (mode?.required === false) await loadProjects();
+  showNotice(revokeError ? "Signed out in this tab. Session revocation failed." : "Signed out.",
+    revokeError ? "error" : "");
 }
 
 function initialize() {
@@ -923,6 +949,7 @@ function initialize() {
   $("#new-agent").addEventListener("click", openAgents);
   $("#new-workflow").addEventListener("click", startNewWorkflow);
   $("#access-button").addEventListener("click", openAccess);
+  actionButton($("#sign-out"), signOut);
   $("#workflow-select").addEventListener("change", (event) => openWorkflow(event.currentTarget.value));
   $("#workflow-name").addEventListener("input", (event) => {
     state.draft.name = event.currentTarget.value;
@@ -1032,7 +1059,7 @@ function initialize() {
       },
     });
     if (!result?.token) throw new Error("The server did not return a sign-in token.");
-    await reloadWithCredential(result.token);
+    await reloadWithCredential(result.token, "session");
   });
   bindDialogSubmit("#access-form", async () => reloadWithCredential($("#access-key").value.trim()));
 

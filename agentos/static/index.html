@@ -211,11 +211,12 @@
       <form id="access-form" class="form-stack auth-form">
         <label>
           <span>API key</span>
-          <input id="access-key" type="password" autocomplete="off">
+          <input id="access-key" type="password" autocomplete="off" required>
         </label>
         <p class="muted">Credentials are stored for this tab's session.</p>
         <div class="form-actions">
           <button class="button secondary" type="submit">Apply key</button>
+          <button id="sign-out" class="button quiet" type="button" hidden>Sign out</button>
           <button class="button quiet" data-close-dialog type="button">Close</button>
         </div>
       </form>
