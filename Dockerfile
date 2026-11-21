@@ -13,6 +13,6 @@ COPY --chown=agentos:agentos main.py ./
 COPY --chown=agentos:agentos agentos/ ./agentos/
 USER agentos
 
-ENV AGENTOS_DATABASE_URL=/data/agentos.sqlite3
+ENV AGENTOS_DATABASE_URL=/data/agentos.sqlite3 AGENTOS_LEGACY_DATABASE=/data/runs.sqlite3
 EXPOSE 8000
 CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
