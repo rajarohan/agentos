@@ -29,6 +29,18 @@ class StoreTests(unittest.TestCase):
         self.clock = clock.start()
         self.addCleanup(clock.stop)
 
+    def test_independent_workers_can_initialize_an_empty_database_concurrently(self):
+        path = self.database.with_name("new.sqlite3")
+        barrier = Barrier(8)
+
+        def initialize(_):
+            barrier.wait(timeout=5)
+            Store(path).init()
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(initialize, range(8)))
+        self.assertEqual(Store(path).list_runs(), [])
+
     def test_branches_can_be_claimed_together_and_join_waits_for_both(self):
         definition = workflow(step("left"), step("right"), step("join", "left", "right"))
         run = self.store.create_run(definition, {"text": "test"}, 100, 45)

@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from threading import RLock
-from time import time
+from time import monotonic, sleep, time
 from uuid import uuid4
 
 
@@ -255,12 +255,27 @@ class Store:
             Path(self.database).parent.mkdir(parents=True, exist_ok=True)
             connection = self._connect()
             try:
-                connection.execute("PRAGMA journal_mode = WAL")
+                self._enable_wal(connection)
             finally:
                 connection.close()
         with self.transaction(write=True) as db:
             for statement in _SCHEMA:
                 db.execute(statement)
+
+    @staticmethod
+    def _enable_wal(connection):
+        deadline = monotonic() + 10
+        while True:
+            try:
+                mode = connection.execute("PRAGMA journal_mode").fetchone()["journal_mode"]
+                if mode != "wal":
+                    connection.execute("PRAGMA journal_mode = WAL").fetchone()
+                return
+            except sqlite3.OperationalError as error:
+                code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+                if code not in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED} or monotonic() >= deadline:
+                    raise
+                sleep(0.02)
 
     def create_run(
         self,
